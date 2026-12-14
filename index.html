@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Garden — Читалка</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- SVG фильтры для органичной фактуры и краёв пергамента -->
+  <svg class="svg-defs" aria-hidden="true" width="0" height="0">
+    <defs>
+      <filter id="deckled-edge" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.032" numOctaves="4" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="paper-grain" x="0%" y="0%" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="3" stitchTiles="stitch" result="grain" />
+        <feColorMatrix type="matrix" values="
+          0 0 0 0 0.35
+          0 0 0 0 0.25
+          0 0 0 0 0.14
+          0 0 0 0.08 0" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Атмосферный фон: плавный переход от светлого сада к тёмному лесу -->
+  <div class="atmosphere-stage" aria-hidden="true">
+    <div class="bg-garden"></div>
+    <div class="bg-forest"></div>
+    <div class="bg-mist"></div>
+    <canvas id="firefliesCanvas" class="fireflies-canvas"></canvas>
+  </div>
+
+  <!-- Верхняя навигационная панель -->
+  <header class="topbar" id="topbar">
+    <a href="#home" class="brand" id="brandLink" aria-label="Вернуться в начало">
+      <span class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H10a2 2 0 0 1 2 2v14.5a1.5 1.5 0 0 0-1.5-1.5H4.5A2.5 2.5 0 0 1 2 15.5v-10Z" />
+          <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H14a2 2 0 0 0-2 2v14.5a1.5 1.5 0 0 1 1.5-1.5h6a2.5 2.5 0 0 0 2.5-2.5v-10Z" />
+        </svg>
+      </span>
+      <span class="brand-title">The Garden</span>
+    </a>
+
+    <nav class="topbar-actions" aria-label="Управление книгой">
+      <!-- Выпадающее меню глав -->
+      <div class="dropdown-wrap">
+        <button
+          type="button"
+          class="top-btn"
+          id="chaptersToggle"
+          aria-expanded="false"
+          aria-controls="chaptersMenu"
+        >
+          <span id="chaptersBtnLabel">Главы</span>
+          <svg class="chevron-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M5.5 7.5 10 12l4.5-4.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <div class="popover-panel chapters-menu" id="chaptersMenu" role="menu" aria-label="Список глав">
+          <div class="popover-title">Содержание</div>
+          <div class="chapters-list" id="chaptersList"></div>
+        </div>
+      </div>
+
+      <span class="top-divider" aria-hidden="true"></span>
+
+      <!-- Панель настроек -->
+      <div class="dropdown-wrap">
+        <button
+          type="button"
+          class="top-btn"
+          id="settingsToggle"
+          aria-expanded="false"
+          aria-controls="settingsPanel"
+        >
+          <span>Настройки</span>
+        </button>
+
+        <div class="popover-panel settings-panel" id="settingsPanel" role="dialog" aria-label="Настройки чтения">
+          <div class="popover-title">Настройки чтения</div>
+
+          <div class="setting-row">
+            <span class="setting-label">Размер шрифта</span>
+            <div class="setting-controls">
+              <button type="button" class="mini-btn" id="fontDown" aria-label="Уменьшить шрифт">A-</button>
+              <span class="font-value" id="fontValue">17 px</span>
+              <button type="button" class="mini-btn" id="fontUp" aria-label="Увеличить шрифт">A+</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <span class="setting-label">Межстрочный интервал</span>
+            <div class="setting-controls">
+              <button type="button" class="mini-btn" id="lineDown" aria-label="Уменьшить интервал">−</button>
+              <span class="font-value" id="lineValue">1.42</span>
+              <button type="button" class="mini-btn" id="lineUp" aria-label="Увеличить интервал">+</button>
+            </div>
+          </div>
+
+          <div class="setting-row setting-row-col">
+            <button type="button" class="action-pill" id="goBookmark">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M5 3.5A1.5 1.5 0 0 1 6.5 2h7A1.5 1.5 0 0 1 15 3.5v14l-5-3-5 3v-14Z" />
+              </svg>
+              <span id="goBookmarkLabel">Закладка не сохранена</span>
+            </button>
+          </div>
+
+          <div class="setting-hint">
+            Листание: клавиши <strong>←</strong> и <strong>→</strong> или кнопки внизу
+          </div>
+        </div>
+      </div>
+
+      <!-- Верхняя кнопка закладки -->
+      <button
+        type="button"
+        class="top-icon-btn"
+        id="bookmarkTop"
+        aria-pressed="false"
+        aria-label="Сохранить закладку"
+        title="Сохранить закладку на текущей странице"
+      >
+        <svg class="bookmark-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-4-6 4V4Z" />
+        </svg>
+      </button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Светлый первый экран — Солнечный Сад -->
+    <section class="hero" id="home" aria-label="Обложка книги">
+      <div class="hero-content">
+        <div class="hero-ornament-top" aria-hidden="true">
+          <svg viewBox="0 0 260 44" fill="none">
+            <path d="M22 31C56 30 82 22 104 17" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.72" />
+            <path d="M46 29c-4-7-10-10-16-9 2 6 8 10 16 9Zm26-5c-3-6-8-10-14-9 2 6 7 10 14 9Zm20-4c-2-5-7-8-12-7 1 5 6 8 12 7Z" fill="currentColor" opacity="0.75" />
+            <path d="M238 31c-34-1-60-9-82-14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.72" />
+            <path d="M214 29c4-7 10-10 16-9-2 6-8 10-16 9Zm-26-5c3-6 8-10 14-9-2 6-7 10-14 9Zm-20-4c2-5 7-8 12-7-1 5-6 8-12 7Z" fill="currentColor" opacity="0.75" />
+            <!-- Бабочка -->
+            <path d="M130 22c-3-8-13-15-17-10-4 4 2 12 10 14-6 2-10 8-6 12 4 4 11-2 13-9 2 7 9 13 13 9 4-4 0-10-6-12 8-2 14-10 10-14-4-5-14 2-17 10Z" fill="currentColor" />
+            <path d="M130 14v18" stroke="#fff6df" stroke-width="1.2" stroke-linecap="round" opacity="0.7" />
+          </svg>
+        </div>
+
+        <h1 class="hero-title">The Garden</h1>
+
+        <div class="hero-ornament-bottom" aria-hidden="true">
+          <svg viewBox="0 0 240 40" fill="none">
+            <path d="M18 12c38 22 166 22 204 0" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" opacity="0.7" />
+            <path d="M72 22c-2 6-8 10-14 9 2-6 7-10 14-9Zm24 4c-1 6-6 10-12 10 1-6 6-10 12-10Zm48 0c1 6 6 10 12 10-1-6-6-10-12-10Zm24-4c2 6 8 10 14 9-2-6-7-10-14-9Z" fill="currentColor" opacity="0.72" />
+          </svg>
+        </div>
+
+        <p class="hero-subtitle">Листайте вниз, чтобы войти в тень леса</p>
+      </div>
+
+      <button type="button" class="scroll-cue" id="scrollToBook" aria-label="Пролистать к тексту книги">
+        <span class="mouse-pill">
+          <span class="mouse-wheel"></span>
+        </span>
+        <svg class="scroll-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M10 4v11m0 0-4.5-4.5M10 15l4.5-4.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+
+      <!-- Нижний индикатор прокрутки -->
+    </section>
+
+    <!-- Тёмный лес и выходящая из зарослей страница книги -->
+    <section class="reading-section" id="reading" aria-label="Чтение книги">
+      <div class="forest-stage">
+        <!-- Заросли леса позади и вокруг пергамента -->
+        <div class="foliage-layer foliage-back" aria-hidden="true"></div>
+
+        <!-- Контейнер страницы, появляющийся из зарослей -->
+        <article class="page-shell" id="pageShell">
+          <div class="parchment-wrap">
+            <!-- Органичная подложка пергамента с рваным краем -->
+            <div class="parchment-paper" aria-hidden="true"></div>
+            <div class="parchment-grain" aria-hidden="true"></div>
+            <div class="parchment-vignette" aria-hidden="true"></div>
+
+            <!-- Содержимое страницы -->
+            <div class="parchment-content">
+              <header class="chapter-banner">
+                <span class="chapter-rule" aria-hidden="true"></span>
+                <h2 class="chapter-heading" id="pageChapter">Глава 1: Тень Старого Вяза</h2>
+                <span class="chapter-rule" aria-hidden="true"></span>
+              </header>
+
+              <div class="page-text" id="pageText" aria-live="polite">
+                <p>Загружаю текст книги…</p>
+              </div>
+
+              <footer class="page-footer">
+                <div class="footer-butterfly" aria-hidden="true">
+                  <svg viewBox="0 0 36 26" fill="currentColor">
+                    <path d="M18 11c-2.5-6-10-11-13-7.5-3 3.2 1.5 9 7.5 10.5-4.5 1.5-7.5 6-4.5 9 3 3 8.5-1.5 10-7 1.5 5.5 7 10 10 7 3-3 0-7.5-4.5-9 6-1.5 10.5-7.3 7.5-10.5-3-3.5-10.5 1.5-13 7.5Z" />
+                  </svg>
+                </div>
+                <div class="page-number" id="pageNumber">1 / 1</div>
+              </footer>
+            </div>
+          </div>
+
+          <!-- Реалистичные корни и ветви деревьев, обвивающие края страницы -->
+          <div class="foliage-overlay foliage-left" aria-hidden="true">
+            <img src="images/roots-left.png" alt="" />
+          </div>
+
+          <div class="foliage-overlay foliage-right" aria-hidden="true">
+            <img src="images/roots-right.png" alt="" />
+          </div>
+
+          <div class="foliage-overlay foliage-bottom" aria-hidden="true">
+            <img src="images/roots-bottom.png" alt="" />
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Нижняя панель навигации и прогресса -->
+  <footer class="reader-dock" id="readerDock" aria-label="Панель чтения">
+    <div class="dock-pill dock-nav">
+      <button type="button" class="dock-btn" id="prevPage" aria-label="Предыдущая страница">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M12.5 5 7.5 10l5 5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>Назад</span>
+      </button>
+
+      <span class="dock-sep" aria-hidden="true"></span>
+
+      <button type="button" class="dock-btn" id="nextPage" aria-label="Следующая страница">
+        <span>Вперёд</span>
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M7.5 5 12.5 10l-5 5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="dock-progress">
+      <div class="slider-track-wrap">
+        <input
+          type="range"
+          id="pageSlider"
+          class="page-slider"
+          min="0"
+          max="0"
+          value="0"
+          aria-label="Перемещение по страницам"
+        />
+      </div>
+      <div class="progress-label" id="progressLabel">Глава 1 · 1 / 1</div>
+    </div>
+
+    <div class="dock-pill dock-tools">
+      <button type="button" class="dock-btn dock-font" id="fontDownBottom" aria-label="Уменьшить шрифт">A-</button>
+      <button type="button" class="dock-btn dock-font" id="fontUpBottom" aria-label="Увеличить шрифт">A+</button>
+
+      <span class="dock-sep" aria-hidden="true"></span>
+
+      <button type="button" class="dock-btn dock-bookmark" id="bookmarkBottom" aria-pressed="false">
+        <svg class="bookmark-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-4-6 4V4Z" />
+        </svg>
+        <span class="bookmark-label">Закладка</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Всплывающее уведомление (тост) -->
+  <div class="toast" id="readerToast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <script src="book-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
